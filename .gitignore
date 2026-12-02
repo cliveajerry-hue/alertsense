@@ -1,0 +1,18 @@
+# Virtual environment
+.venv/
+
+# Secrets (API keys live here, never commit)
+.env
+
+# Downloaded data (re-download with src/download_data.py)
+data/
+
+# Python cache files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editor and OS files
+.vscode/
+.DS_Store
+Thumbs.db

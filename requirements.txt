@@ -1,0 +1,6 @@
+# pandas 3.x compiled files get blocked by Windows Smart App Control (new files, no reputation yet).
+# 2.2.3 loads fine. Try unpinning later once 3.x is older.
+pandas==2.2.3
+matplotlib
+scikit-learn
+pytest

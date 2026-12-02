@@ -9,6 +9,7 @@
 - Commit to git after each working step with a clear message.
 - Never commit secrets. API keys go in a `.env` file that is in `.gitignore`.
 - Never make up results. Every number in the README or results must come from a real run.
+- At the end of each week, write docs/week-N-notes.md explaining in plain, simple language what was built, why each choice was made, what the results were, and likely interview questions with answers.
 
 ## The story (why this project)
 At my co-op I handled high-CPU monitoring alerts on load balancers by hand: open graphs, run commands, decide if the alert was real or false, then close it or escalate. Many were false alarms. This project builds a tool that does that first pass automatically.
