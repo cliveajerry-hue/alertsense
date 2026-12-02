@@ -1,0 +1,3 @@
+detector,alerts,true_alerts,windows,caught,precision,recall,f1
+rolling_zscore,327,72,16,15,0.22,0.938,0.357
+isolation_forest,264,76,16,15,0.288,0.938,0.44
