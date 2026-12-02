@@ -42,3 +42,5 @@ Scored on all 10 NAB AWS CPU series. A run of consecutive flagged points counts 
 | Isolation Forest (1% contamination) | 264 | 76 | 0.288 | 0.938 | 0.440 |
 
 Both catch 15 of 16 anomaly windows, but most alerts are false alarms. Per-series numbers are in `results/baseline_per_series.csv`. Note: the Isolation Forest is fitted on the whole series, so it is an offline baseline and not usable live as is.
+
+Plain-language notes on what was built and why: [docs/week-1-notes.md](docs/week-1-notes.md).
