@@ -23,11 +23,25 @@ def _features(values: pd.Series) -> pd.DataFrame:
 def iforest_flags(values: pd.Series, contamination: float = 0.01, seed: int = 0) -> pd.Series:
     """Fit an Isolation Forest on the whole series and flag the most unusual 1% of points.
 
-    shortcut: it sees the whole series (including the future), so it is an offline baseline only.
-    Fitting on the warm-up alone does not work: trees only split inside the training range, so any
-    value above the training max gets the same score as that max (a CPU jump to 100% looks "normal").
-    Week 2's model must handle this properly for live use.
+    It sees the whole series (including the future), so it is an offline baseline only.
+    iforest_past_flags below is the fair, live-usable version.
     """
     feats = _features(values)
     model = IsolationForest(contamination=contamination, random_state=seed)
     return pd.Series(model.fit_predict(feats) == -1, index=values.index)
+
+
+def iforest_past_flags(values: pd.Series, contamination: float = 0.01, refit_every: int = 288, seed: int = 0) -> pd.Series:
+    """Past-only Isolation Forest: once a day, refit on every point seen so far, then score the next day.
+
+    A point is flagged if it looks as unusual as the most unusual 1% of the past. Trees cannot see
+    beyond the training range, but the past max is itself in that top 1%, so higher values still flag.
+    The first day has no history, so it is never flagged (it is inside the unscored warm-up anyway).
+    """
+    feats = _features(values)
+    flags = pd.Series(False, index=values.index)
+    for start in range(refit_every, len(values), refit_every):
+        model = IsolationForest(contamination=contamination, random_state=seed).fit(feats.iloc[:start])
+        block = slice(start, start + refit_every)
+        flags.iloc[block] = model.predict(feats.iloc[block]) == -1
+    return flags
