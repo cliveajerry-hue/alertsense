@@ -10,6 +10,7 @@ Status: work in progress (Week 2: PyTorch model and live service).
 - `tests/` tests (run with `python -m pytest`)
 - `data/` downloaded data (not in git)
 - `results/` saved metrics and plots
+- `src/service.py` and `src/dashboard.html` live replay service and dashboard
 
 ## Setup (Windows PowerShell)
 
@@ -33,6 +34,16 @@ python src/tune.py
 python src/run_detectors.py
 python -m pytest
 ```
+
+## Live dashboard
+
+Replays one CPU series as a live stream over a WebSocket (14 days in about 80 seconds) and flags alerts with the tuned past-only Isolation Forest. Each alert shows whether it falls inside a NAB anomaly window.
+
+```powershell
+python -m uvicorn service:app --app-dir src
+```
+
+Then open http://127.0.0.1:8000, pick a series and press Start.
 
 ## Results: all detectors (Week 2)
 
