@@ -4,4 +4,4 @@ isolation_forest_offline,264,76,16,15,0.288,0.938,0.44
 isolation_forest_past_only,408,100,16,15,0.245,0.938,0.389
 rolling_zscore_tuned,75,23,16,11,0.307,0.688,0.424
 isolation_forest_past_only_tuned,55,22,16,11,0.4,0.688,0.506
-lstm_range_tuned,365,42,16,9,0.115,0.562,0.191
+lstm_range_tuned,58,16,16,8,0.276,0.5,0.356

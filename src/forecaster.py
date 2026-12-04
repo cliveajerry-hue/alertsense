@@ -15,7 +15,7 @@ DAY = 288      # points per day at 5-minute intervals
 STEPS = 24     # 2 hours per input sequence
 WARMUP = 0.15  # same warm-up share as the scoring (NAB's probation period)
 QUANTILES = torch.tensor([0.01, 0.99])
-MARGIN = 3.0   # picked by src/tune.py on the 7 non-CPU tuning series, never on CPU labels
+MARGIN = 5.0   # picked by src/tune.py on the 7 non-CPU tuning series, never on CPU labels
 
 
 def scale(values: np.ndarray) -> np.ndarray:
@@ -44,11 +44,18 @@ class RangeForecaster(nn.Module):
     def __init__(self, hidden: int = 32):
         super().__init__()
         self.lstm = nn.LSTM(input_size=3, hidden_size=hidden, batch_first=True)
-        self.out = nn.Linear(hidden, len(QUANTILES))
+        # Output sees the LSTM summary plus the last step's raw features (a linear skip connection).
+        self.out = nn.Linear(hidden + 3, len(QUANTILES))
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        hidden_states, _ = self.lstm(inputs)
-        return self.out(hidden_states[:, -1])  # (n, 2): low and high edge of the normal range
+        # LSTM states are capped between -1 and 1, so big values get squashed. Two fixes:
+        # 1. Work relative to the last value, so a level shift does not matter.
+        # 2. The skip connection lets a big "yesterday max" pass straight to the output.
+        last = inputs[:, -1:, :1]  # (n, 1, 1)
+        relative = inputs - last
+        hidden_states, _ = self.lstm(relative)
+        summary = torch.cat([hidden_states[:, -1], relative[:, -1]], dim=1)
+        return last[:, 0] + self.out(summary)  # (n, 2): low and high edge of the normal range
 
 
 def pinball_loss(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
@@ -57,7 +64,7 @@ def pinball_loss(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     return torch.maximum(QUANTILES * diff, (QUANTILES - 1) * diff).mean()
 
 
-def train_forecaster(train_series: list[pd.Series], epochs: int = 10, seed: int = 0) -> RangeForecaster:
+def train_forecaster(train_series: list[pd.Series], epochs: int = 30, seed: int = 0) -> RangeForecaster:
     """Train on whole other series (leave-one-series-out). Labels are never used."""
     torch.manual_seed(seed)
     parts = [make_windows(scale(s.to_numpy(dtype=np.float32))) for s in train_series]

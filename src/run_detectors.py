@@ -30,7 +30,7 @@ def main() -> None:
             "isolation_forest_past_only": iforest_past_flags(values),
             "rolling_zscore_tuned": zscore_flags(values, threshold=6.0),
             "isolation_forest_past_only_tuned": iforest_past_flags(values, contamination=0.001),
-            "lstm_range_tuned": lstm_flags(values, model),  # margin 3.0, see forecaster.MARGIN
+            "lstm_range_tuned": lstm_flags(values, model),  # margin 5.0, see forecaster.MARGIN
         }
         for det_name, det_flags in flags.items():
             counts = count_hits(df["timestamp"], det_flags, load_windows(name))
