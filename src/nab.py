@@ -16,6 +16,11 @@ def cpu_series_names() -> list[str]:
     return sorted(k for k in _all_windows() if k.startswith("realAWSCloudwatch/") and "cpu_utilization" in k)
 
 
+def tuning_series_names() -> list[str]:
+    """The 7 non-CPU AWS series (network, disk, requests). Used only to tune settings, never scored."""
+    return sorted(k for k in _all_windows() if k.startswith("realAWSCloudwatch/") and "cpu_utilization" not in k)
+
+
 def load_windows(name: str) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
     """NAB's anomaly windows for one series, as (start, end) timestamps."""
     return [(pd.Timestamp(s), pd.Timestamp(e)) for s, e in _all_windows()[name]]

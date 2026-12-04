@@ -24,7 +24,7 @@ def test_windows_only_use_points_before_target():
     inputs, targets, t = make_windows(x)
     assert (inputs.max(axis=(1, 2)) < t).all()
     assert (targets == t).all()
-    assert inputs.shape == (len(t), STEPS, 2)
+    assert inputs.shape == (len(t), STEPS, 3)
 
 
 def test_zscore_ignores_future():

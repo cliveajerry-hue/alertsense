@@ -1,4 +1,6 @@
-"""Run all four detectors on the 10 CPU series and score them against NAB labels.
+"""Run all detectors on the 10 CPU series and score them against NAB labels.
+
+"tuned" settings were picked by src/tune.py on the 7 non-CPU series, never on these labels.
 
 Run from the project root:  python src/run_detectors.py
 Writes results/detectors_per_series.csv and results/detectors_summary.csv
@@ -26,7 +28,9 @@ def main() -> None:
             "rolling_zscore": zscore_flags(values),
             "isolation_forest_offline": iforest_flags(values),
             "isolation_forest_past_only": iforest_past_flags(values),
-            "lstm_forecaster": lstm_flags(values, model),
+            "rolling_zscore_tuned": zscore_flags(values, threshold=6.0),
+            "isolation_forest_past_only_tuned": iforest_past_flags(values, contamination=0.001),
+            "lstm_range_tuned": lstm_flags(values, model),  # margin 3.0, see forecaster.MARGIN
         }
         for det_name, det_flags in flags.items():
             counts = count_hits(df["timestamp"], det_flags, load_windows(name))

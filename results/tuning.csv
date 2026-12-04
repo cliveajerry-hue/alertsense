@@ -1,0 +1,17 @@
+detector,setting,value,alerts,true_alerts,windows,caught,precision,recall,f1
+rolling_zscore,threshold,3.0,341,67,14,11,0.196,0.786,0.314
+rolling_zscore,threshold,4.0,267,58,14,11,0.217,0.786,0.34
+rolling_zscore,threshold,5.0,214,51,14,11,0.238,0.786,0.366
+rolling_zscore,threshold,6.0,157,42,14,10,0.268,0.714,0.389
+rolling_zscore,threshold,8.0,85,25,14,7,0.294,0.5,0.37
+isolation_forest_past_only,contamination,0.01,311,74,14,11,0.238,0.786,0.365
+isolation_forest_past_only,contamination,0.005,227,57,14,11,0.251,0.786,0.381
+isolation_forest_past_only,contamination,0.002,112,30,14,10,0.268,0.714,0.39
+isolation_forest_past_only,contamination,0.001,73,23,14,10,0.315,0.714,0.437
+lstm_range,margin,0.0,490,105,14,11,0.214,0.786,0.337
+lstm_range,margin,0.5,432,98,14,11,0.227,0.786,0.352
+lstm_range,margin,1.0,257,74,14,10,0.288,0.714,0.41
+lstm_range,margin,2.0,174,51,14,10,0.293,0.714,0.416
+lstm_range,margin,3.0,134,42,14,10,0.313,0.714,0.436
+lstm_range,margin,5.0,98,30,14,9,0.306,0.643,0.415
+lstm_range,margin,8.0,56,21,14,5,0.375,0.357,0.366
