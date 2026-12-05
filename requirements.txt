@@ -9,3 +9,8 @@ torch
 fastapi
 uvicorn[standard]
 httpx
+# Week 3: local embeddings, vector store, LLM clients (OpenAI SDK for Azure OpenAI, Anthropic SDK for Claude)
+sentence-transformers
+faiss-cpu
+openai
+anthropic

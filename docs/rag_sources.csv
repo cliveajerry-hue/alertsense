@@ -1,0 +1,39 @@
+id,topic,title,url
+use_method,linux,The USE Method (Brendan Gregg),https://www.brendangregg.com/usemethod.html
+use_linux,linux,USE Method: Linux Performance Checklist,https://www.brendangregg.com/USEmethod/use-linux.html
+load_averages,linux,Linux Load Averages: Solving the Mystery,https://www.brendangregg.com/blog/2017-08-08/linux-load-averages.html
+cpu_util_wrong,linux,CPU Utilization is Wrong,https://www.brendangregg.com/blog/2017-05-09/cpu-utilization-is-wrong.html
+linux_perf,linux,Linux Performance (tools overview),https://www.brendangregg.com/linuxperf.html
+man_top,linux,top(1) manual page,https://man7.org/linux/man-pages/man1/top.1.html
+man_vmstat,linux,vmstat(8) manual page,https://man7.org/linux/man-pages/man8/vmstat.8.html
+man_mpstat,linux,mpstat(1) manual page,https://man7.org/linux/man-pages/man1/mpstat.1.html
+man_pidstat,linux,pidstat(1) manual page,https://man7.org/linux/man-pages/man1/pidstat.1.html
+man_sar,linux,sar(1) manual page,https://man7.org/linux/man-pages/man1/sar.1.html
+man_iostat,linux,iostat(1) manual page,https://man7.org/linux/man-pages/man1/iostat.1.html
+man_crontab,linux,crontab(5) manual page,https://man7.org/linux/man-pages/man5/crontab.5.html
+kernel_psi,linux,PSI - Pressure Stall Information (Linux kernel docs),https://docs.kernel.org/accounting/psi.html
+kernel_cfs,linux,CFS Scheduler (Linux kernel docs),https://docs.kernel.org/scheduler/sched-design-CFS.html
+kernel_cfs_bw,linux,CFS Bandwidth Control (Linux kernel docs),https://docs.kernel.org/scheduler/sched-bwc.html
+sre_monitoring,alerting,Monitoring Distributed Systems (Google SRE book),https://sre.google/sre-book/monitoring-distributed-systems/
+sre_practical_alerting,alerting,Practical Alerting (Google SRE book),https://sre.google/sre-book/practical-alerting/
+sre_alerting_slos,alerting,Alerting on SLOs (Google SRE workbook),https://sre.google/workbook/alerting-on-slos/
+sre_overload,alerting,Handling Overload (Google SRE book),https://sre.google/sre-book/handling-overload/
+sre_cascading,alerting,Addressing Cascading Failures (Google SRE book),https://sre.google/sre-book/addressing-cascading-failures/
+sre_troubleshooting,alerting,Effective Troubleshooting (Google SRE book),https://sre.google/sre-book/effective-troubleshooting/
+sre_oncall,alerting,Being On-Call (Google SRE book),https://sre.google/sre-book/being-on-call/
+sre_workbook_monitoring,alerting,Monitoring (Google SRE workbook),https://sre.google/workbook/monitoring/
+prom_alerting,alerting,Alerting best practices (Prometheus docs),https://prometheus.io/docs/practices/alerting/
+pagerduty_alerting,alerting,Alerting Principles (PagerDuty incident response docs),https://response.pagerduty.com/oncall/alerting_principles/
+aws_alarms,cloud,Using Amazon CloudWatch alarms,https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html
+aws_anomaly_detection,cloud,Using CloudWatch anomaly detection,https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html
+aws_burstable,cloud,Burstable performance instances (Amazon EC2),https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances.html
+aws_burstable_credits,cloud,Key concepts for burstable performance instances (Amazon EC2),https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-credits-baseline-concepts.html
+aws_ec2_metrics,cloud,CloudWatch metrics for Amazon EC2 instances,https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/viewing_metrics_with_cloudwatch.html
+aws_rds_os_metrics,cloud,Monitoring OS metrics with Enhanced Monitoring (Amazon RDS),https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Monitoring.OS.html
+aws_elb_metrics,cloud,CloudWatch metrics for your Application Load Balancer,https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html
+aws_autoscaling_metrics,cloud,Scaling policies based on CloudWatch metrics (EC2 Auto Scaling),https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html
+azure_alerts_overview,cloud,Overview of Azure Monitor alerts,https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-overview
+azure_dynamic_thresholds,cloud,Dynamic thresholds in Azure Monitor metric alerts,https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-dynamic-thresholds
+azure_linux_perf,cloud,Troubleshoot performance bottlenecks on Linux VMs (Azure),https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-machines/linux/troubleshoot-performance-bottlenecks-linux
+azure_alert_best_practices,cloud,Best practices for Azure Monitor alerts,https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/best-practices-alerts
+datadog_alerting,alerting,Monitoring 101: Alerting on what matters (Datadog),https://www.datadoghq.com/blog/monitoring-101-alerting/
