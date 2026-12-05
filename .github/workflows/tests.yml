@@ -1,0 +1,16 @@
+# Runs the tests on every push. No secrets: tests use the fake LLM client and made-up data.
+name: tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      # CPU-only torch keeps the install small (the default Linux torch includes GPU libraries).
+      - run: python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pytest -q
