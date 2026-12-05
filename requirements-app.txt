@@ -1,0 +1,8 @@
+# What the deployed demo needs: replay service, dashboard and the Isolation Forest detector.
+# No LLM SDKs, no torch, no embeddings. Used by the Dockerfile.
+# pandas 3.x compiled files get blocked by Windows Smart App Control, 2.2.3 loads fine.
+pandas==2.2.3
+numpy==2.5.5
+scikit-learn==1.9.1
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
