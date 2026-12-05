@@ -38,12 +38,14 @@ def test_valid_answer_is_parsed_and_made_up_sources_dropped():
     assert out["sources"] == [{"id": "cron#1", "title": "crontab", "url": "u1"}]
     assert out["invalid_sources"] == 1
     assert out["input_tokens"] > 0 and out["seconds"] >= 0
+    assert out["keep"] is False
 
 
 def test_broken_reply_keeps_the_alert():
     for bad in ["not json", {"verdict": "maybe"}]:
         out = triage_alert(daily_spike_history(), "ec2_cpu_utilization_x", FakeClient(bad), FakeIndex())
         assert out["verdict"] == "real_problem" and out["error"]
+        assert out["keep"] is True  # an error never dismisses an alert
 
 
 def test_agent_never_sees_labels():
@@ -60,7 +62,7 @@ def test_context_uses_same_time_on_earlier_days():
     c = alert_context(history)
     assert c["value"] == 60
     assert c["same_time_earlier_days"] == [60, 60]  # yesterday and the day before, both spiked at 03:00
-    assert c["week_at_or_above"] == 2
+    assert c["week_as_extreme"] == 2 and c["direction"] == "rise"
     assert "same time every day" in search_query("ec2_cpu_utilization_x", c)
 
 
@@ -69,5 +71,20 @@ def test_prompt_has_the_numbers_and_the_docs():
     triage_alert(daily_spike_history(), "rds_cpu_utilization_x", client, index)
     prompt = client.prompts[0]
     assert "CPU utilization (%) on an RDS database instance" in prompt
-    assert "Value at alert: 60" in prompt
+    assert "Value at alert: 60 (a rise" in prompt
     assert "[cron#1] crontab" in prompt
+
+
+def test_drop_counts_points_at_or_below():
+    history = daily_spike_history()
+    history.loc[history.index[-1], "value"] = 1  # the alert point is now a drop from about 5
+    c = alert_context(history)
+    assert c["direction"] == "drop" and c["week_as_extreme"] == 0
+
+
+def test_only_fairly_sure_real_problems_are_kept():
+    for verdict, confidence, keep in [("real_problem", "high", True), ("real_problem", "medium", True),
+                                      ("real_problem", "low", False), ("false_alarm", "high", False)]:
+        answer = {**GOOD, "verdict": verdict, "confidence": confidence}
+        out = triage_alert(daily_spike_history(), "s", FakeClient(answer), FakeIndex())
+        assert out["keep"] is keep, (verdict, confidence)

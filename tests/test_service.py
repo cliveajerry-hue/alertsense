@@ -22,7 +22,7 @@ SEEN = []  # what the fake triage was given
 def _fake_triage(history, series):
     SEEN.append(history)
     return {"verdict": "false_alarm", "confidence": "high", "likely_cause": "test", "next_steps": [],
-            "sources": [], "error": ""}
+            "sources": [], "error": "", "keep": False}
 
 
 @pytest.fixture

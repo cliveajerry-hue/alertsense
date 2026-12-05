@@ -95,11 +95,12 @@ class FakeClient:
         return Reply(text, len(system + user) // 4, len(text) // 4, "fake")
 
 
-def make_client():
+def make_client(model: str | None = None):
+    """model overrides CLAUDE_MODEL (Claude only)."""
     load_env()
     provider = os.environ.get("LLM_PROVIDER", "")
     if provider == "claude":
-        return ClaudeClient()
+        return ClaudeClient(model)
     if provider == "azure":
         return AzureOpenAIClient()
     raise RuntimeError("No LLM set up. Add LLM_PROVIDER=claude or LLM_PROVIDER=azure (and its key) to .env")

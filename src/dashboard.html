@@ -140,8 +140,10 @@ function showTriage(t) {
     return;
   }
   box.className = "triage";
-  const verdict = t.verdict === "false_alarm" ? "○ False alarm" : "▲ Real problem";
-  box.append(el("strong", `Triage: ${verdict} (${t.confidence} confidence)`));
+  const verdict = t.verdict === "false_alarm" ? "False alarm" : "Real problem";
+  // Only fairly sure real problems go to a human (rule picked on the tuning series, see triage.keep_alert).
+  const action = t.keep ? "▲ Sent to on-call" : "○ Dismissed";
+  box.append(el("strong", `${action} · Triage: ${verdict} (${t.confidence} confidence)`));
   if (t.error) box.append(el("div", `LLM error, alert kept: ${t.error}`, "error"));
   if (t.likely_cause) box.append(el("div", t.likely_cause));
   if (t.next_steps.length) {
