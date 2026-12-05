@@ -1,7 +1,7 @@
 """Swappable LLM clients. Each has complete(system, user, schema) -> Reply with JSON text and token counts.
 
 Pick one in .env (never committed):
-  LLM_PROVIDER=claude   needs ANTHROPIC_API_KEY (optional CLAUDE_MODEL, default claude-opus-5-5)
+  LLM_PROVIDER=claude   needs ANTHROPIC_API_KEY (optional CLAUDE_MODEL, default claude-sonnet-5-5)
   LLM_PROVIDER=azure    needs AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT
                         (optional AZURE_OPENAI_API_VERSION, LLM_PRICE_INPUT_PER_M, LLM_PRICE_OUTPUT_PER_M)
 """
@@ -44,7 +44,8 @@ class ClaudeClient:
     def __init__(self, model: str | None = None):
         import anthropic
         self.client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
-        self.model = model or os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")
+        # Frozen choice: picked by F1 on the 7 tuning series (results/triage/tuning_*). CLAUDE_MODEL overrides it.
+        self.model = model or os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
 
     def complete(self, system: str, user: str, schema: dict) -> Reply:
         response = self.client.beta.messages.create(

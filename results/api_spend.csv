@@ -2,3 +2,6 @@ time,what,model,calls,cost_usd
 2026-12-05T00:00:00,key check (1 alert),claude-haiku-5-5,1,0.00053
 2026-12-05T01:36:36,tuning prompt v1,claude-haiku-5-5,73,0.04171
 2026-12-05T01:38:45,tuning prompt v2,claude-haiku-5-5,73,0.05279
+2026-12-05T01:41:45,tuning prompt v2,claude-haiku-5-5,73,0.05243
+2026-12-05T01:43:03,tuning prompt v2,claude-sonnet-5-5,73,0.59266
+2026-12-05T01:44:41,tuning prompt v2,claude-sonnet-5-5,73,0.59074
