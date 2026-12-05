@@ -16,11 +16,31 @@ def _fake_df():
     return df
 
 
+SEEN = []  # what the fake triage was given
+
+
+def _fake_triage(history, series):
+    SEEN.append(history)
+    return {"verdict": "false_alarm", "confidence": "high", "likely_cause": "test", "next_steps": [],
+            "sources": [], "error": ""}
+
+
 @pytest.fixture
 def client(monkeypatch):
+    SEEN.clear()
     monkeypatch.setattr(service, "series_names", lambda: {"fake": "fake.csv"})
     monkeypatch.setattr(service, "load_series", lambda name: _fake_df())
+    monkeypatch.setattr(service, "triage", _fake_triage)
     return TestClient(service.app)
+
+
+def _replay(client):
+    with client.websocket_connect("/ws/fake?delay=0") as ws:
+        messages = []
+        with pytest.raises(WebSocketDisconnect):  # server closes when the replay ends
+            while True:
+                messages.append(ws.receive_json())
+    return messages
 
 
 def test_stream_has_every_point_and_flags_the_spike():
@@ -39,14 +59,37 @@ def test_alert_comes_right_after_its_point():
 
 
 def test_websocket_replays_series(client):
-    with client.websocket_connect("/ws/fake?delay=0") as ws:
-        messages = []
-        with pytest.raises(WebSocketDisconnect):  # server closes when the replay ends
-            while True:
-                messages.append(ws.receive_json())
+    messages = _replay(client)
     assert messages[0]["type"] == "point"
     assert sum(m["type"] == "point" for m in messages) == 600
     assert any(m["type"] == "alert" for m in messages)
+
+
+def test_every_alert_gets_one_triage_and_end_comes_last(client):
+    messages = _replay(client)
+    alerts = [m["timestamp"] for m in messages if m["type"] == "alert"]
+    triaged = [m["timestamp"] for m in messages if m["type"] == "triage"]
+    assert sorted(triaged) == sorted(alerts)
+    for t in triaged:  # a verdict never arrives before its alert
+        first = lambda kind: next(i for i, m in enumerate(messages) if m["type"] == kind and m["timestamp"] == t)
+        assert first("alert") < first("triage")
+    assert messages[-1] == {"type": "end"}
+
+
+def test_triage_gets_only_the_past_and_no_labels(client):
+    messages = _replay(client)
+    alert = next(m for m in messages if m["type"] == "alert")
+    history = SEEN[0]
+    assert list(history.columns) == ["timestamp", "value"]
+    assert history["timestamp"].iloc[-1].isoformat() == alert["timestamp"]
+
+
+def test_missing_llm_gives_a_clear_message(monkeypatch):
+    def no_llm():
+        raise RuntimeError("No LLM set up")
+    monkeypatch.setattr(service, "make_client", no_llm)
+    out = service.triage(_fake_df()[["timestamp", "value"]], "fake")
+    assert out["verdict"] is None and "triage unavailable: No LLM set up" in out["error"]
 
 
 def test_unknown_series_is_rejected(client):
@@ -57,5 +100,11 @@ def test_unknown_series_is_rejected(client):
 
 
 def test_dashboard_and_series_list(client):
-    assert "AlertSense live replay" in client.get("/").text
+    page = client.get("/").text
+    assert "AlertSense live replay" in page
+    # Dashboard change: a clear message when the server is down, "replay finished" only after the end message.
+    assert "Cannot reach the AlertSense server. Is it running?" in page
+    assert 'msg.type === "end"' in page and "if (finished)" in page
+    show_triage = page.split("function showTriage")[1].split("function draw")[0]
+    assert "innerHTML" not in show_triage  # LLM text is only set with textContent
     assert client.get("/series").json() == ["fake"]

@@ -15,7 +15,11 @@
   .axis text { fill: #666; font-size: 11px; }
   #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid #ccc;
          border-radius: 4px; padding: 4px 8px; font-size: 12px; display: none; }
-  #alerts { width: 300px; max-height: 360px; overflow-y: auto; }
+  #alerts { width: 380px; max-height: 520px; overflow-y: auto; }
+  .triage { margin-top: 4px; }
+  .triage ul { margin: 2px 0; padding-left: 18px; }
+  .triage li { border: none !important; padding: 1px 0 !important; list-style: disc !important; }
+  .error { color: #b3261e; font-weight: 600; }
   #alerts li { list-style: none; padding: 6px 0; border-bottom: 1px solid #eee; font-size: 13px; }
   .tag { font-weight: 600; }
   .legend { display: flex; gap: 16px; font-size: 12px; color: #666; margin-top: 6px; }
@@ -24,7 +28,7 @@
 </head>
 <body>
 <h1>AlertSense live replay</h1>
-<div class="muted">Replays a NAB AWS CPU series as a live stream. Detector: past-only Isolation Forest (tuned). Chart shows the last 24 hours.</div>
+<div class="muted">Replays a NAB AWS CPU series as a live stream. Detector: past-only Isolation Forest (tuned). Each alert gets an LLM triage verdict. Chart shows the last 24 hours.</div>
 
 <div class="controls">
   <label for="series">Series</label>
@@ -54,11 +58,18 @@ const W = 800, H = 320, PAD = { l: 40, r: 10, t: 10, b: 24 };
 const svg = document.getElementById("svg");
 svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 let points = [], alerts = [], socket = null;
+const status = document.getElementById("status");
+const NOT_RUNNING = "Cannot reach the AlertSense server. Is it running? Start it with: python -m uvicorn service:app --app-dir src";
+
+function showError(text) {
+  status.textContent = text;
+  status.className = "error";
+}
 
 fetch("/series").then(r => r.json()).then(names => {
   const select = document.getElementById("series");
   for (const n of names) select.add(new Option(n, n));
-});
+}).catch(() => showError(NOT_RUNNING));
 
 document.getElementById("start").onclick = () => {
   if (socket) socket.close();
@@ -66,10 +77,13 @@ document.getElementById("start").onclick = () => {
   document.getElementById("alerts").innerHTML = "";
   document.getElementById("count").textContent = "0";
   const series = document.getElementById("series").value;
-  const status = document.getElementById("status");
-  socket = new WebSocket(`ws://${location.host}/ws/${series}`);
+  const ws = new WebSocket(`ws://${location.host}/ws/${series}`);
+  socket = ws;
+  let opened = false, finished = false;
+  status.className = "muted";
   status.textContent = "connecting...";
-  socket.onmessage = (e) => {
+  ws.onopen = () => { opened = true; };
+  ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.type === "point") {
       points.push(msg);
@@ -79,20 +93,70 @@ document.getElementById("start").onclick = () => {
     } else if (msg.type === "alert") {
       alerts.push(msg);
       addAlert(msg);
+    } else if (msg.type === "triage") {
+      showTriage(msg);
+    } else if (msg.type === "end") {
+      finished = true;
     }
   };
-  socket.onclose = (e) => { status.textContent = e.reason || "replay finished"; };
+  ws.onclose = (e) => {
+    if (ws !== socket) return;  // an older replay the user replaced by pressing Start again
+    if (finished) { status.className = "muted"; status.textContent = "replay finished"; }
+    else if (!opened) showError(NOT_RUNNING);
+    else if (e.reason) showError(e.reason);
+    else showError("Lost connection to the AlertSense server. It may have stopped. Restart it and press Start.");
+  };
 };
 
+// Build elements with textContent: triage text comes from an LLM, so it is never inserted as HTML.
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
 function addAlert(a) {
-  const li = document.createElement("li");
-  const real = a.in_labelled_window;
-  // Text label carries the meaning, the colored icon only repeats it.
-  li.innerHTML = `<span class="tag" style="color:#191919">${real ? "▲ Inside NAB window" : "○ Outside NAB window"}</span><br>
-    <span class="muted">${a.timestamp.replace("T", " ")} · CPU ${a.value.toFixed(2)}%</span>`;
+  const li = el("li");
+  li.dataset.ts = a.timestamp;
+  li.append(el("span", `${a.timestamp.replace("T", " ")} · CPU ${a.value.toFixed(2)}%`, "tag"), el("br"));
+  // NAB label is ground truth for the demo only. The triage agent never sees it.
+  li.append(el("span", `NAB label: ${a.in_labelled_window ? "inside an anomaly window" : "outside any anomaly window"}`, "muted"));
+  const box = el("div", "Triage: waiting for the LLM...", "triage muted");
+  li.append(box);
   const list = document.getElementById("alerts");
   list.prepend(li);
   document.getElementById("count").textContent = alerts.length;
+}
+
+function showTriage(t) {
+  const li = [...document.querySelectorAll("#alerts > li")].find(n => n.dataset.ts === t.timestamp);
+  if (!li) return;
+  const box = li.querySelector(".triage");
+  box.replaceChildren();
+  if (!t.verdict) {
+    box.className = "triage error";
+    box.textContent = t.error;
+    return;
+  }
+  box.className = "triage";
+  const verdict = t.verdict === "false_alarm" ? "○ False alarm" : "▲ Real problem";
+  box.append(el("strong", `Triage: ${verdict} (${t.confidence} confidence)`));
+  if (t.error) box.append(el("div", `LLM error, alert kept: ${t.error}`, "error"));
+  if (t.likely_cause) box.append(el("div", t.likely_cause));
+  if (t.next_steps.length) {
+    const steps = el("ul");
+    for (const s of t.next_steps) steps.append(el("li", s));
+    box.append(steps);
+  }
+  for (const src of t.sources) {
+    const a = el("a", src.title);
+    if (src.url.startsWith("https://")) a.href = src.url;
+    a.target = "_blank"; a.rel = "noopener";
+    const line = el("div", "Source: ", "muted");
+    line.append(a);
+    box.append(line);
+  }
 }
 
 function draw() {
