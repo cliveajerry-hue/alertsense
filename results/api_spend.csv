@@ -5,3 +5,4 @@ time,what,model,calls,cost_usd
 2026-12-05T01:41:45,tuning prompt v2,claude-haiku-5-5,73,0.05243
 2026-12-05T01:43:03,tuning prompt v2,claude-sonnet-5-5,73,0.59266
 2026-12-05T01:44:41,tuning prompt v2,claude-sonnet-5-5,73,0.59074
+2026-12-05T01:47:10,cpu prompt v2,claude-sonnet-5-5,55,0.45716
