@@ -117,6 +117,7 @@ def test_demo_mode_uses_saved_verdicts_and_never_calls_an_llm(monkeypatch):
     monkeypatch.setattr(service, "make_client", no_llm)
     saved = pd.read_csv(service.SAVED_TRIAGE, keep_default_na=False)
     assert len(service.saved_triage()) == len(saved) == 55  # every alert of the final run
+    assert sum(t["keep"] for t in service.saved_triage().values()) == 9  # 9 kept, 46 dismissed (README)
     row = saved.iloc[0]  # ec2_24ae8d at 2014-02-18 03:20, dismissed, cites aws_ec2_metrics#2
     history = pd.DataFrame({"timestamp": [pd.Timestamp(row["timestamp"])], "value": [row["value"]]})
     out = service.triage(history, "ec2_cpu_utilization_24ae8d")

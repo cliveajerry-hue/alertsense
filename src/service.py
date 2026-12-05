@@ -69,7 +69,7 @@ def saved_triage() -> dict:
         saved[(row["series"], row["timestamp"])] = {
             "verdict": row["verdict"] or None, "confidence": row["confidence"], "likely_cause": row["likely_cause"],
             "next_steps": row["next_steps"].split(" | ") if row["next_steps"] else [], "sources": sources,
-            "error": row["error"], "keep": row["keep"] == "True", "model": row["model"], "saved": True,
+            "error": row["error"], "keep": str(row["keep"]) == "True", "model": row["model"], "saved": True,
         }
     return saved
 
