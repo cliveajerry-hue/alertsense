@@ -1,58 +1,136 @@
 # AlertSense
 
-AI alert triage for cloud infrastructure. AlertSense watches server metrics, flags unusual behaviour, and gives each alert a first-pass verdict (real problem or false alarm) with a likely cause and next steps.
+**An ML detector flags unusual CPU on cloud servers, then an LLM triage agent with RAG over public docs dismisses the false alarms: alert precision goes from 0.400 to 0.889.**
 
-Status: work in progress (Week 3: LLM triage with RAG).
+**Live demo:** [https://alertsense.livelymushroom-8227da08.canadacentral.azurecontainerapps.io](https://alertsense.livelymushroom-8227da08.canadacentral.azurecontainerapps.io) (public demo mode: it replays saved verdicts and calls no LLM, see below. The first load can be slow while the app wakes up from zero.)
 
-## Project layout
+[![tests and image](https://github.com/cliveajerry-hue/alertsense/actions/workflows/tests.yml/badge.svg)](https://github.com/cliveajerry-hue/alertsense/actions/workflows/tests.yml)
 
-- `src/` Python code
-- `tests/` tests (run with `python -m pytest`)
-- `data/` downloaded data (not in git)
-- `results/` saved metrics and plots
-- `src/service.py` and `src/dashboard.html` live replay service and dashboard
-- `src/rag.py`, `src/triage.py`, `src/llm.py` doc search, triage agent, swappable LLM clients
+![AlertSense dashboard replaying a CPU series with triage notes](docs/dashboard.jpg)
 
-## Setup (Windows PowerShell)
+## Why
+
+At a co-op job I handled high-CPU monitoring alerts by hand: open the graphs, decide if the alert was real, then close it or escalate. Many were false alarms. AlertSense does that first pass automatically. It uses only public data (the [Numenta Anomaly Benchmark](https://github.com/numenta/NAB)) and public docs.
+
+## Main result
+
+10 NAB AWS CloudWatch CPU series, scored against NAB's labelled anomaly windows. The setup was frozen on 7 separate tuning series first, then run once on these (`results/triage/cpu_claude-sonnet-5-5_v2*.csv`).
+
+| Stage | Alerts | True alerts | Windows caught (of 16) | Precision | Recall | F1 |
+|---|---|---|---|---|---|---|
+| Detector only (tuned past-only Isolation Forest) | 55 | 22 | 11 | 0.400 | 0.688 | 0.506 |
+| Detector + LLM triage | 9 | 8 | 7 | **0.889** | 0.438 | **0.586** |
+
+Triage cost $0.0083 and took 4.3 seconds per alert on average (Claude Sonnet 5.5). The whole 55-alert run cost $0.46.
+
+## How it works
+
+```mermaid
+flowchart LR
+    NAB[(NAB CPU series<br/>public data)] --> Replay[Replay service<br/>FastAPI]
+    Replay --> Detector[Past-only Isolation Forest<br/>scikit-learn]
+    Detector -- alert + metric history --> Agent[Triage agent<br/>src/triage.py]
+    Docs[(38 public troubleshooting docs<br/>913 chunks)] --> Index[FAISS index<br/>MiniLM embeddings]
+    Index -- top 4 chunks --> Agent
+    Agent <--> LLM[LLM<br/>Claude or Azure OpenAI]
+    Agent -- verdict, cause, next steps, sources --> Replay
+    Replay -- WebSocket --> Dash[Live dashboard]
+    Saved[(Saved verdicts<br/>final run CSV)] -. public demo mode .-> Replay
+```
+
+1. The replay service streams a CPU series point by point over a WebSocket.
+2. The detector flags unusual points using only the past (tests check that future values never change earlier flags).
+3. For each alert, the triage agent gets the metric history up to that point (never the labels), finds the 4 most relevant doc chunks, and asks the LLM for JSON: verdict, confidence, likely cause, next steps and cited sources.
+4. Only alerts judged a real problem with medium or high confidence go to a human. Errors always keep the alert.
+5. The dashboard shows the stream, the alerts and the triage notes as they arrive.
+
+## Public demo vs local
+
+| | Public demo (Azure) | Local with a key |
+|---|---|---|
+| Triage | Saved verdicts from the final run | Live LLM call per alert |
+| API key | None | `.env` with `LLM_PROVIDER` and key |
+| Container | fastapi, uvicorn, pandas, scikit-learn only | Full `requirements.txt` |
+
+The demo sets `ALERTSENSE_DEMO=1`. Alerts in the first 15% of each series (warm-up, not scored) were never triaged in the final run, so the demo says so instead of making up a verdict.
+
+## How to run
+
+Setup (Windows PowerShell, Python 3.12):
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+python src/download_data.py
 ```
 
-## Data
-
-Server metrics come from the public [Numenta Anomaly Benchmark (NAB)](https://github.com/numenta/NAB), using the 10 `realAWSCloudwatch` CPU utilization series and NAB's anomaly windows as ground truth. The 7 other `realAWSCloudwatch` series (network, disk, request count) are a separate tuning set: settings are picked on them, never on the CPU labels.
-
-## How to run
+Run the tests (no key needed, they use a fake LLM client):
 
 ```powershell
-python src/download_data.py
-python src/explore.py
-python src/tune.py
-python src/run_detectors.py
-python src/fetch_docs.py
-python src/rag.py
-python src/run_triage.py tuning
-python src/run_triage.py cpu
 python -m pytest
 ```
 
-The triage steps need an LLM key in a `.env` file (never committed). See the top of `src/llm.py`. For Claude: `LLM_PROVIDER=claude` and `ANTHROPIC_API_KEY=...`.
-
-## Live dashboard
-
-Replays one CPU series as a live stream over a WebSocket (14 days in about 80 seconds) and flags alerts with the tuned past-only Isolation Forest. Each alert gets an LLM triage verdict (sent to on-call or dismissed), a likely cause, next steps and links to the docs it used. The NAB label is shown next to it for the demo only. If the server is not running, the page says so and shows the command to start it.
+Run the dashboard in demo mode (no key needed):
 
 ```powershell
+$env:ALERTSENSE_DEMO = "1"
 python -m uvicorn service:app --app-dir src
 ```
 
 Then open http://127.0.0.1:8000, pick a series and press Start.
 
-## Results: all detectors (Week 2)
+For live triage, build the doc index once, add a key to `.env` (never committed, see the top of `src/llm.py`, for Claude: `LLM_PROVIDER=claude` and `ANTHROPIC_API_KEY=...`), and start the server without `ALERTSENSE_DEMO`:
+
+```powershell
+python src/fetch_docs.py
+python src/rag.py
+python -m uvicorn service:app --app-dir src
+```
+
+Rebuild every result from scratch:
+
+```powershell
+python src/explore.py
+python src/tune.py
+python src/run_detectors.py
+python src/run_triage.py tuning
+python src/run_triage.py cpu
+```
+
+## Deploy
+
+Every push to `main` runs the tests in GitHub Actions, then builds the demo image from the `Dockerfile` and pushes it to `ghcr.io/cliveajerry-hue/alertsense`. The image is built in the cloud, so no Docker is needed on a laptop. (The plan was `az containerapp up --source`, but Azure for Students blocks ACR Tasks, the cloud build service it uses.) Azure Container Apps runs the image on the consumption plan in Canada Central, scaling from 0 to 1 replica.
+
+To roll out a new image after a push:
+
+```powershell
+az containerapp update -n alertsense -g alertsense-rg --image ghcr.io/cliveajerry-hue/alertsense:<commit sha>
+```
+
+## Honest notes and trade-offs
+
+- **Precision for recall.** Triage keeps 8 real alerts out of 9, but loses 4 of the 11 anomaly windows the detector found. That suits a team drowning in false alarms. A team that cannot miss anything should only dismiss `false_alarm` verdicts, or keep every alert.
+- **Small test set.** 16 labelled windows and 55 alerts. One window more or less moves recall by about 0.06.
+- **Tuning was not fully blind.** Prompts, decision rules and models were picked on the 7 tuning series. The final CPU run happened once, after the setup was frozen (commit 8b3a52b). The LSTM was revised after seeing CPU scores, see the history below.
+- **The deep model did not win.** The tuned past-only Isolation Forest beat the LSTM forecaster. Tuning the alert threshold mattered more than the model.
+- **The demo does not call an LLM.** It shows the saved verdicts from the final run, so it costs nothing and needs no key. Live triage works locally.
+- **Labels on the dashboard are for the demo only.** The NAB label next to each alert is ground truth for viewers. The agent never sees it.
+- **Replayed data, not a real fleet.** The series are from 2014 and replayed fast (14 days in about 80 seconds).
+
+## Project layout
+
+- `src/` Python code: `detectors.py` and `forecaster.py` (detectors), `triage.py`, `rag.py`, `llm.py` (triage agent, doc search, swappable LLM clients), `service.py` and `dashboard.html` (replay service and dashboard)
+- `tests/` tests, run with `python -m pytest`
+- `results/` saved metrics, triage outputs and plots
+- `docs/` the list of public RAG docs and notes
+- `requirements-app.txt` what the demo container needs, `requirements.txt` everything
+
+## Detailed results and history
+
+Server metrics come from the public NAB dataset, using the 10 `realAWSCloudwatch` CPU utilization series and NAB's anomaly windows as ground truth. The 7 other `realAWSCloudwatch` series (network, disk, request count) are a separate tuning set: settings are picked on them, never on the CPU labels.
+
+### Results: all detectors (Week 2)
 
 Scored on all 10 NAB AWS CPU series. A run of consecutive flagged points counts as one alert. Precision is the share of alerts inside a labelled anomaly window. Recall is the share of windows with at least one alert. The first 15% of each series is warm-up and not scored (NAB's rule).
 
@@ -86,7 +164,7 @@ v1 could not predict the exact minute of a daily spike. v2 fixed the daily spike
 
 Plain-language notes on what was built and why: [docs/week-1-notes.md](docs/week-1-notes.md).
 
-## Results: LLM triage (Week 3)
+### Results: LLM triage (Week 3)
 
 Every alert from the tuned past-only Isolation Forest goes to an LLM triage agent. Dismissed alerts are removed, then the same alert-level scoring as above is run again.
 
