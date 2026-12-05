@@ -1,5 +1,5 @@
 # Runs the tests on every push. No secrets: tests use the fake LLM client and made-up data.
-name: tests
+name: tests and image
 on: [push, pull_request]
 
 jobs:
@@ -14,3 +14,27 @@ jobs:
       # CPU-only torch keeps the install small (the default Linux torch includes GPU libraries).
       - run: python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q
+
+  # Builds the demo container in the cloud and pushes it to GitHub's container registry (free).
+  # Azure for Students blocks ACR Tasks, so `az containerapp up --source` cannot build there.
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/cliveajerry-hue/alertsense:latest
+            ghcr.io/cliveajerry-hue/alertsense:${{ github.sha }}
