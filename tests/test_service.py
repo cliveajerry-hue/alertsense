@@ -108,3 +108,27 @@ def test_dashboard_and_series_list(client):
     show_triage = page.split("function showTriage")[1].split("function draw")[0]
     assert "innerHTML" not in show_triage  # LLM text is only set with textContent
     assert client.get("/series").json() == ["fake"]
+
+
+def test_demo_mode_uses_saved_verdicts_and_never_calls_an_llm(monkeypatch):
+    def no_llm():
+        raise AssertionError("demo mode must not call an LLM")
+    monkeypatch.setattr(service, "DEMO", True)
+    monkeypatch.setattr(service, "make_client", no_llm)
+    saved = pd.read_csv(service.SAVED_TRIAGE, keep_default_na=False)
+    assert len(service.saved_triage()) == len(saved) == 55  # every alert of the final run
+    row = saved.iloc[0]  # ec2_24ae8d at 2014-02-18 03:20, dismissed, cites aws_ec2_metrics#2
+    history = pd.DataFrame({"timestamp": [pd.Timestamp(row["timestamp"])], "value": [row["value"]]})
+    out = service.triage(history, "ec2_cpu_utilization_24ae8d")
+    assert out["verdict"] == row["verdict"] and out["keep"] is False and out["saved"]
+    assert out["next_steps"] == row["next_steps"].split(" | ")
+    assert [s["id"] for s in out["sources"]] == row["sources"].split()
+    assert all(s["url"].startswith("https://") for s in out["sources"])
+    # An alert the saved run did not triage (warm-up period) gets a note, not a made-up verdict.
+    warmup = pd.DataFrame({"timestamp": [pd.Timestamp("2014-02-14 00:00")], "value": [1.0]})
+    assert service.triage(warmup, "ec2_cpu_utilization_24ae8d") == service.NOT_TRIAGED
+
+
+def test_mode_endpoint_and_https_websocket(client):
+    assert client.get("/mode").json() == {"demo": service.DEMO}
+    assert '"wss" : "ws"' in client.get("/").text  # the deployed site is HTTPS, so it needs wss://

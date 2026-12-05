@@ -2,8 +2,12 @@
 
 Run from the project root:  python -m uvicorn service:app --app-dir src
 Then open http://127.0.0.1:8000
+
+Public demo mode (ALERTSENSE_DEMO=1, set in the Dockerfile): no LLM is called and no key is needed.
+Each alert shows the verdict saved by the final run (python src/run_triage.py cpu).
 """
 import asyncio
+import os
 from functools import cache
 from pathlib import Path
 
@@ -12,13 +16,17 @@ from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse
 
 from detectors import iforest_past_flags
+from fetch_docs import read_sources
 from llm import make_client
 from metrics import alert_times
 from nab import cpu_series_names, load_series, short_name
-from rag import DocIndex
 from triage import triage_alert
 
 DETECTOR = "isolation_forest_past_only_tuned"  # best live detector in results/detectors_summary.csv
+DEMO = os.environ.get("ALERTSENSE_DEMO") == "1"
+SAVED_TRIAGE = Path("results/triage/cpu_claude-sonnet-5-5_v2.csv")  # final run, frozen setup
+NOT_TRIAGED = {"verdict": None, "note": "Not triaged: alerts in the warm-up period (first 15% of the series) "
+                                        "are not scored, so the saved run skipped them."}
 app = FastAPI(title="AlertSense")
 
 
@@ -46,11 +54,30 @@ def stream_messages(df: pd.DataFrame):
 @cache
 def _triager():
     """LLM client and doc index, made once. Not cached if it fails, so fixing .env works without a restart."""
+    from rag import DocIndex  # needs faiss, which the demo container does not install
     return make_client(), DocIndex.load()
+
+
+@cache
+def saved_triage() -> dict:
+    """(short series name, timestamp text) -> the triage result saved by the final run, in the live format."""
+    docs = {s["id"]: s for s in read_sources()}
+    saved = {}
+    for row in pd.read_csv(SAVED_TRIAGE, keep_default_na=False).to_dict("records"):
+        sources = [{"id": c, "title": docs[c.split("#")[0]]["title"], "url": docs[c.split("#")[0]]["url"]}
+                   for c in row["sources"].split()]
+        saved[(row["series"], row["timestamp"])] = {
+            "verdict": row["verdict"] or None, "confidence": row["confidence"], "likely_cause": row["likely_cause"],
+            "next_steps": row["next_steps"].split(" | ") if row["next_steps"] else [], "sources": sources,
+            "error": row["error"], "keep": row["keep"] == "True", "model": row["model"], "saved": True,
+        }
+    return saved
 
 
 def triage(history: pd.DataFrame, series: str) -> dict:
     """Triage one alert. If no LLM is set up, say so instead of crashing the replay."""
+    if DEMO:
+        return saved_triage().get((short_name(series), str(history["timestamp"].iloc[-1])), NOT_TRIAGED)
     try:
         client, index = _triager()
     except Exception as e:
@@ -66,6 +93,11 @@ async def _triage_message(history: pd.DataFrame, series: str, timestamp: str) ->
 @app.get("/")
 def dashboard():
     return FileResponse(Path(__file__).parent / "dashboard.html")
+
+
+@app.get("/mode")
+def mode() -> dict:
+    return {"demo": DEMO}
 
 
 @app.get("/series")

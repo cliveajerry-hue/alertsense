@@ -29,6 +29,7 @@
 <body>
 <h1>AlertSense live replay</h1>
 <div class="muted">Replays a NAB AWS CPU series as a live stream. Detector: past-only Isolation Forest (tuned). Each alert gets an LLM triage verdict. Chart shows the last 24 hours.</div>
+<div id="demo" class="muted" hidden><strong>Public demo:</strong> no LLM is called here. Each verdict is the one saved from the final evaluation run (Claude Sonnet 5.5, prompt v2).</div>
 
 <div class="controls">
   <label for="series">Series</label>
@@ -66,6 +67,8 @@ function showError(text) {
   status.className = "error";
 }
 
+fetch("/mode").then(r => r.json()).then(m => { document.getElementById("demo").hidden = !m.demo; }).catch(() => {});
+
 fetch("/series").then(r => r.json()).then(names => {
   const select = document.getElementById("series");
   for (const n of names) select.add(new Option(n, n));
@@ -77,7 +80,7 @@ document.getElementById("start").onclick = () => {
   document.getElementById("alerts").innerHTML = "";
   document.getElementById("count").textContent = "0";
   const series = document.getElementById("series").value;
-  const ws = new WebSocket(`ws://${location.host}/ws/${series}`);
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/${series}`);
   socket = ws;
   let opened = false, finished = false;
   status.className = "muted";
@@ -135,8 +138,8 @@ function showTriage(t) {
   const box = li.querySelector(".triage");
   box.replaceChildren();
   if (!t.verdict) {
-    box.className = "triage error";
-    box.textContent = t.error;
+    box.className = t.note ? "triage muted" : "triage error";
+    box.textContent = t.note || t.error;
     return;
   }
   box.className = "triage";
